@@ -1,0 +1,47 @@
+# Build artifacts
+target/
+*.class
+*.jar
+*.war
+*.ear
+dist/
+node_modules/
+.angular/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
+
+# TDLib and Telegram sessions (CRITICAL: NEVER COMMIT SESSIONS OR SECRETS)
+.tdlib-session/
+tdlib-session/
+*.session
+*.session-journal
+tdlib-data/
+tdlib-cache/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+secrets/
+
+# Local media storage
+media-storage/
+downloads/
+temp-media/
+
+# Test reports and coverage
+.coverage/
+coverage/
+jacoco.exec

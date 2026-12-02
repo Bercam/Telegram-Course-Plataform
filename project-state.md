@@ -54,6 +54,8 @@
 
 ## Recent changes
 
+- **Repetição dos atalhos do player (2026-12-02):** eventos de teclado com `repeat=true` agora são ignorados, impedindo que manter Espaço pressionado alterne play/pause repetidamente. Build de produção do frontend passou; ver `specs/005-media-keyboard-controls/validation-report.md`.
+- **Espaço em tela cheia (2026-12-02):** o atalho global deixa o Espaço para os controles nativos quando o vídeo está focado ou dentro do elemento em fullscreen, evitando a alternância duplicada observada. Build de produção passou.
 - **Clique do meio na logo (2026-12-02):** a marca do cabeçalho virou um link semântico para `/courses`, mantendo clique normal e habilitando abrir a Home em nova aba com o botão do meio do mouse. Build de produção passou; ver `specs/006-home-logo-middle-click/`.
 - **Teclas de mídia no player (2026-12-02):** as ações Próximo/Voltar do teclado e da Media Session avançam a playlist; Voltar reinicia se passaram mais de 3 segundos e, caso contrário, seleciona a aula anterior. Build de produção do frontend passou; hardware não foi testado. Ver `specs/005-media-keyboard-controls/validation-report.md`.
 - **Correção do stream remoto e limpeza local (2026-12-01):** a consulta de stream agora carrega explicitamente `Course` e `TelegramSource`, evitando acesso lazy fora da sessão JPA. Compilação passou; chamada remota com registro temporário chegou ao tratamento `INTEGRATION_ERROR` quando a TDLib estava sem autenticação, sem repetir HTTP 500. Testes automatizados e reprodução real após login seguem não verificados; ver `specs/004-remote-video-stream/validation-report.md`.

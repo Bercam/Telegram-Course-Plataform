@@ -13,6 +13,8 @@ Permitir controlar a playlist do curso com as teclas de mídia Próximo e Voltar
 - **AC-002:** A ação Voltar reinicia a aula atual quando a reprodução passou de três segundos; nos três primeiros segundos, seleciona a aula anterior.
 - **AC-003:** Na primeira aula, Voltar reinicia a aula atual; sem vídeo carregado, as ações não causam erro.
 - **AC-004:** Teclas físicas de mídia e ações expostas pela Media Session API acionam o mesmo comportamento.
+- **AC-005:** Manter uma tecla de atalho pressionada não repete ações de alternância ou navegação; cada pressão física executa a ação uma única vez.
+- **AC-006:** Em tela cheia ou com foco no elemento de vídeo, Espaço é tratado somente pelos controles nativos do navegador, sem alternância duplicada.
 
 ## Fora de escopo
 

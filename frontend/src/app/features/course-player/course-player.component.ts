@@ -783,6 +783,10 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   handleKeyboardEvent(event: KeyboardEvent): void {
+    // Keydown repete enquanto a tecla fica pressionada; alternâncias como Espaço
+    // devem responder apenas à primeira pressão, evitando pausar e retomar em sequência.
+    if (event.repeat) return;
+
     const target = event.target as HTMLElement;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       return;
@@ -802,6 +806,17 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
     if (!video) return;
 
     if (event.code === 'Space' || event.key === 'k') {
+      const fullscreenElement = document.fullscreenElement;
+      const eventTarget = event.target;
+      const videoOwnsFocus = eventTarget === video
+        || (eventTarget instanceof Node && video.contains(eventTarget));
+      const videoIsFullscreen = fullscreenElement !== null
+        && (fullscreenElement === video || fullscreenElement.contains(video));
+      if ((event.code === 'Space' || event.key === ' ') && (videoOwnsFocus || videoIsFullscreen)) {
+        // Os controles nativos do vídeo já tratam Espaço quando o player está focado ou em fullscreen.
+        return;
+      }
+
       event.preventDefault();
       if (video.paused) {
         video.play();

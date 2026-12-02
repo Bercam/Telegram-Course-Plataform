@@ -789,6 +789,16 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
     }
 
     const video = this.videoPlayer()?.nativeElement;
+    if (event.code === 'MediaTrackNext' || event.key === 'MediaTrackNext') {
+      event.preventDefault();
+      this.goToNextLesson();
+      return;
+    }
+    if (event.code === 'MediaTrackPrevious' || event.key === 'MediaTrackPrevious') {
+      event.preventDefault();
+      this.goToPreviousLesson();
+      return;
+    }
     if (!video) return;
 
     if (event.code === 'Space' || event.key === 'k') {
@@ -990,8 +1000,10 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
   private lastSavedSeconds = 0;
   private lastObservedTime = -1;
   private stallSecondsCounter = 0;
+  private readonly mediaSession = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined;
 
   ngOnInit(): void {
+    this.registerMediaSessionActions();
     this.route.paramMap.subscribe((params) => {
       const cId = Number(params.get('courseId'));
       const lId = params.get('lessonId') ? Number(params.get('lessonId')) : null;
@@ -1015,6 +1027,7 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.flushProgress();
+    this.clearMediaSessionActions();
     this.trackingSub?.unsubscribe();
     this.pollSub?.unsubscribe();
     this.watchdogSub?.unsubscribe();
@@ -1133,6 +1146,7 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
     this.lessonService.getLesson(lessonId).subscribe({
       next: (lesson) => {
         this.currentLesson.set(lesson);
+        this.updateMediaSessionMetadata(lesson.title);
         this.lastSavedSeconds = lesson.positionSeconds;
 
         if (lesson.mediaStatus === 'READY') {
@@ -1179,6 +1193,7 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
   }
 
   onPlayerPause(): void {
+    if (this.mediaSession) this.mediaSession.playbackState = 'paused';
     this.flushProgress(); // T049: Flush em pause
   }
 
@@ -1306,6 +1321,7 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
   }
 
   onPlayerPlaying(): void {
+    if (this.mediaSession) this.mediaSession.playbackState = 'playing';
     this.isBuffering.set(false);
     this.showManualRecovery.set(false);
     this.stallSecondsCounter = 0;
@@ -1439,6 +1455,57 @@ export class CoursePlayerComponent implements OnInit, OnDestroy {
     if (idx >= 0 && idx < list.length - 1) {
       this.selectLesson(list[idx + 1]);
     }
+  }
+
+  goToPreviousLesson(): void {
+    const video = this.videoPlayer()?.nativeElement;
+    if (video && video.currentTime > 3) {
+      video.currentTime = 0;
+      return;
+    }
+
+    const list = this.lessons();
+    const currId = this.currentLessonId();
+    const idx = list.findIndex(l => l.id === currId);
+    if (idx > 0) {
+      this.selectLesson(list[idx - 1]);
+    } else if (video) {
+      video.currentTime = 0;
+    }
+  }
+
+  private registerMediaSessionActions(): void {
+    if (!this.mediaSession?.setActionHandler) return;
+
+    try {
+      this.mediaSession.setActionHandler('nexttrack', () => this.goToNextLesson());
+    } catch {
+      // Alguns navegadores expõem MediaSession sem suportar cada ação individual.
+    }
+    try {
+      this.mediaSession.setActionHandler('previoustrack', () => this.goToPreviousLesson());
+    } catch {
+      // O listener de teclado permanece disponível como alternativa.
+    }
+  }
+
+  private clearMediaSessionActions(): void {
+    if (!this.mediaSession?.setActionHandler) return;
+    try {
+      this.mediaSession.setActionHandler('nexttrack', null);
+      this.mediaSession.setActionHandler('previoustrack', null);
+      this.mediaSession.playbackState = 'none';
+    } catch {
+      // Navegadores sem suporte à limpeza mantêm a sessão sem efeito após descarte.
+    }
+  }
+
+  private updateMediaSessionMetadata(title: string): void {
+    if (!this.mediaSession || typeof MediaMetadata === 'undefined') return;
+    this.mediaSession.metadata = new MediaMetadata({
+      title,
+      artist: this.course()?.title || 'Curso'
+    });
   }
 
   formatDuration(seconds: number): string {

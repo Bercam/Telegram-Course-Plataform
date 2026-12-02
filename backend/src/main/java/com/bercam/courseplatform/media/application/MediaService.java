@@ -159,6 +159,16 @@ public class MediaService {
     private static final long TARGET_CACHE_AFTER_EVICTION = 4L * 1024 * 1024 * 1024L; // 4 GB (respiro pós-limpeza)
 
     @Transactional
+    public void recoverMissingMedia(Long lessonId) {
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Aula não encontrada: " + lessonId));
+
+        mediaAssetRepository.findByLessonId(lessonId).ifPresent(mediaAssetRepository::delete);
+        lesson.setMediaStatus(MediaStatus.REMOTE);
+        lessonRepository.save(lesson);
+        logger.warn("Arquivo local da aula {} ausente; mídia rebaixada para REMOTE para recuperação via Telegram", lessonId);
+    }
+    @Transactional
     public void touchMediaAccess(Long lessonId) {
         mediaAssetRepository.findByLessonId(lessonId).ifPresent(asset -> {
             asset.setLastAccessedAt(java.time.Instant.now());

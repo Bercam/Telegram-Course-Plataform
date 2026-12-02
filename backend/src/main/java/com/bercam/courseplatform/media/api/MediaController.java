@@ -77,25 +77,26 @@ public class MediaController {
             @PathVariable Long lessonId,
             @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader
     ) {
-        Lesson lesson = lessonRepository.findById(lessonId)
+        Lesson lesson = lessonRepository.findWithCourseAndTelegramSourceById(lessonId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Aula não encontrada: " + lessonId));
 
         // ── MODO PRONTO: Lê do storage local ──────────────────────────────────────────
         if (lesson.getMediaStatus() == MediaStatus.READY) {
-            MediaAsset mediaAsset = mediaAssetRepository.findByLessonId(lessonId)
-                    .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, "Ativo de mídia não registrado para a aula " + lessonId));
+            MediaAsset mediaAsset = mediaAssetRepository.findByLessonId(lessonId).orElse(null);
+            if (mediaAsset != null && mediaStorage.exists(mediaAsset.getStorageKey())) {
+                String storageKey = mediaAsset.getStorageKey();
+                long totalSize = mediaStorage.size(storageKey);
+                String contentType = mediaAsset.getMimeType() != null && !mediaAsset.getMimeType().isBlank()
+                        ? mediaAsset.getMimeType() : "video/mp4";
 
-            String storageKey = mediaAsset.getStorageKey();
-            if (!mediaStorage.exists(storageKey)) {
-                throw new AppException(ErrorCode.NOT_FOUND, "Arquivo físico da mídia não encontrado no storage: " + storageKey);
+                mediaService.touchMediaAccess(lessonId);
+                return buildStreamResponse(storageKey, totalSize, contentType, rangeHeader, lessonId, true);
             }
 
-            long totalSize = mediaStorage.size(storageKey);
-            String contentType = mediaAsset.getMimeType() != null && !mediaAsset.getMimeType().isBlank()
-                    ? mediaAsset.getMimeType() : "video/mp4";
-
-            mediaService.touchMediaAccess(lessonId);
-            return buildStreamResponse(storageKey, totalSize, contentType, rangeHeader, lessonId, true);
+            String missingKey = mediaAsset != null ? mediaAsset.getStorageKey() : "(ativo de mídia ausente)";
+            logger.warn("Aula {} está READY, mas o arquivo local não existe: {}. Tentando recuperar pelo Telegram.", lessonId, missingKey);
+            mediaService.recoverMissingMedia(lessonId);
+            lesson.setMediaStatus(MediaStatus.REMOTE);
         }
 
         // ── MODO STREAMING DIRETO DO TDLIB (REMOTE/DOWNLOADING/QUEUED) ─────────────

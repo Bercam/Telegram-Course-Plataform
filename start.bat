@@ -1,5 +1,8 @@
 @echo off
 chcp 65001 > nul
+setlocal
+if not defined MEDIA_STORAGE_PATH set "MEDIA_STORAGE_PATH=%~dp0media-storage"
+if not defined TDLIB_SESSION_PATH set "TDLIB_SESSION_PATH=%~dp0.tdlib-session"
 title Telegram Course Platform - Inicializador
 
 echo ========================================================

@@ -15,6 +15,7 @@ start.bat
 ```
 *Este executável:*
 1. Inicia o **Backend Spring Boot** em uma janela de comando na porta `8080`.
+   O inicializador aponta o armazenamento de vídeos para `media-storage/` na raiz do projeto, mesmo que o backend rode com `backend/` como diretório atual.
 2. Inicia o **Frontend Angular** em uma janela de comando na porta `4200`.
 3. Aguarda os serviços subirem e **abre automaticamente a interface no seu navegador padrão**.
 

@@ -50,6 +50,7 @@ class MediaServiceTest {
     void setUp() {
         TelegramSource source = new TelegramSource(12345L, "Test Channel", "SUPERGROUP");
         sampleCourse = new Course(source, "Test Course", "Description");
+        sampleCourse.setId(1L);
         sampleLesson = new Lesson(sampleCourse, 100L, "Intro Lesson", 1, 300);
         sampleLesson.setId(10L);
         sampleLesson.setTelegramFileId(999L);
@@ -85,6 +86,20 @@ class MediaServiceTest {
         assertThat(status.sizeBytes()).isEqualTo(1024L);
     }
 
+    @Test
+    @DisplayName("Deve limpar o registro de mídia ausente e rebaixar a aula para REMOTE")
+    void shouldRecoverMissingLocalMedia() {
+        sampleLesson.setMediaStatus(MediaStatus.READY);
+        MediaAsset asset = new MediaAsset(sampleLesson, "courses/1/lesson-10.mp4", "video/mp4", 1024L);
+        when(lessonRepository.findById(10L)).thenReturn(Optional.of(sampleLesson));
+        when(mediaAssetRepository.findByLessonId(10L)).thenReturn(Optional.of(asset));
+
+        mediaService.recoverMissingMedia(10L);
+
+        assertThat(sampleLesson.getMediaStatus()).isEqualTo(MediaStatus.REMOTE);
+        verify(mediaAssetRepository).delete(asset);
+        verify(lessonRepository).save(sampleLesson);
+    }
     @Test
     @DisplayName("Deve solicitar download para aula com status REMOTE")
     void shouldRequestDownloadForRemoteLesson() throws Exception {

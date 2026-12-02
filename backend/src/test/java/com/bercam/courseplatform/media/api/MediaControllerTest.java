@@ -34,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
 
@@ -80,7 +81,7 @@ class MediaControllerTest {
     @Test
     @DisplayName("Streaming sem Range deve retornar 200 OK com arquivo completo")
     void shouldReturn200WithoutRange() throws Exception {
-        when(lessonRepository.findById(10L)).thenReturn(Optional.of(readyLesson));
+        when(lessonRepository.findWithCourseAndTelegramSourceById(10L)).thenReturn(Optional.of(readyLesson));
         when(mediaAssetRepository.findByLessonId(10L)).thenReturn(Optional.of(mediaAsset));
         when(mediaStorage.exists(storageKey)).thenReturn(true);
         when(mediaStorage.size(storageKey)).thenReturn(fileSize);
@@ -103,7 +104,7 @@ class MediaControllerTest {
     @Test
     @DisplayName("Streaming com Range inicial (bytes=0-499) deve retornar 206 Partial Content")
     void shouldReturn206WithRange() throws Exception {
-        when(lessonRepository.findById(10L)).thenReturn(Optional.of(readyLesson));
+        when(lessonRepository.findWithCourseAndTelegramSourceById(10L)).thenReturn(Optional.of(readyLesson));
         when(mediaAssetRepository.findByLessonId(10L)).thenReturn(Optional.of(mediaAsset));
         when(mediaStorage.exists(storageKey)).thenReturn(true);
         when(mediaStorage.size(storageKey)).thenReturn(fileSize);
@@ -126,7 +127,7 @@ class MediaControllerTest {
     @Test
     @DisplayName("Streaming com Range aberto (bytes=500-) deve calcular até o final")
     void shouldReturn206WithOpenRange() throws Exception {
-        when(lessonRepository.findById(10L)).thenReturn(Optional.of(readyLesson));
+        when(lessonRepository.findWithCourseAndTelegramSourceById(10L)).thenReturn(Optional.of(readyLesson));
         when(mediaAssetRepository.findByLessonId(10L)).thenReturn(Optional.of(mediaAsset));
         when(mediaStorage.exists(storageKey)).thenReturn(true);
         when(mediaStorage.size(storageKey)).thenReturn(fileSize);
@@ -144,7 +145,7 @@ class MediaControllerTest {
     @Test
     @DisplayName("Streaming com Range inválido deve retornar 416 Range Not Satisfiable")
     void shouldReturn416WithInvalidRange() {
-        when(lessonRepository.findById(10L)).thenReturn(Optional.of(readyLesson));
+        when(lessonRepository.findWithCourseAndTelegramSourceById(10L)).thenReturn(Optional.of(readyLesson));
         when(mediaAssetRepository.findByLessonId(10L)).thenReturn(Optional.of(mediaAsset));
         when(mediaStorage.exists(storageKey)).thenReturn(true);
         when(mediaStorage.size(storageKey)).thenReturn(fileSize);
@@ -156,9 +157,30 @@ class MediaControllerTest {
     }
 
     @Test
+    @DisplayName("Deve recuperar via TDLib quando READY aponta para arquivo local ausente")
+    void shouldRecoverReadyLessonWhenLocalFileIsMissing() throws Exception {
+        java.nio.file.Path tdlibPath = java.nio.file.Files.createTempFile("lesson-recovery-", ".mp4");
+        try {
+            java.nio.file.Files.write(tdlibPath, new byte[]{1, 2, 3});
+            when(lessonRepository.findWithCourseAndTelegramSourceById(10L)).thenReturn(Optional.of(readyLesson));
+            when(mediaAssetRepository.findByLessonId(10L)).thenReturn(Optional.of(mediaAsset));
+            when(mediaStorage.exists(storageKey)).thenReturn(false);
+            when(telegramClientPort.startStreamingDownload(12345L, 100L, 0))
+                    .thenReturn(CompletableFuture.completedFuture(tdlibPath.toString()));
+
+            ResponseEntity<StreamingResponseBody> response = mediaController.streamVideo(10L, null);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+            verify(mediaService).recoverMissingMedia(10L);
+            verify(telegramClientPort).startStreamingDownload(12345L, 100L, 0);
+        } finally {
+            java.nio.file.Files.deleteIfExists(tdlibPath);
+        }
+    }
+    @Test
     @DisplayName("Streaming de aula REMOTE sem arquivo TDLib deve lançar AppException")
     void shouldThrowForRemoteLessonWhenTdlibFails() {
-        when(lessonRepository.findById(11L)).thenReturn(Optional.of(remoteLesson));
+        when(lessonRepository.findWithCourseAndTelegramSourceById(11L)).thenReturn(Optional.of(remoteLesson));
         // TDLib retorna exceção (file not found, sem messageId ou fileId válidos)
         // remoteLesson tem telegramMessageId=101L e telegramFileId=null → fileId=0, messageId=101
         // chatId virá de course.telegramSource.chatId = 12345L

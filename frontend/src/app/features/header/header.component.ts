@@ -10,10 +10,10 @@ import { TelegramConnectionDto } from '../../core/models/telegram.model';
   imports: [CommonModule, RouterModule],
   template: `
     <header class="app-header">
-      <div class="brand" routerLink="/courses">
+      <a class="brand" routerLink="/courses" aria-label="Telegram Courses - Página inicial">
         <div class="logo-icon">▶</div>
         <span class="brand-title">Telegram <strong>Courses</strong></span>
-      </div>
+      </a>
 
       <div class="header-actions">
         <div class="status-indicator" [class]="statusClass()" routerLink="/connect" title="Clique para abrir status de conexão">

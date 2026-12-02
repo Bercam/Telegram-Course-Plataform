@@ -6,9 +6,9 @@
 
 - **Overall status:** PHASE 5 COMPLETED — PROGRESS ENGINE & HOME
 - **Current phase:** Phase 6 — Estabilização e Documentação Operacional (Ready to start)
-- **Last updated:** 2026-11-26
-- **Current gate:** Gate 0 — PASS | Gate 1 — PASS | Gate 2 — PASS | Gate 3 — PASS | Gate 4 — PASS | Gate 5 — PASS WITH ACCEPTED LIMITATIONS
-- **Next recommended action:** Executar validação E2E com container PostgreSQL e TDLib real; documentar checklist operacional de execução local.
+- **Last updated:** 2026-12-02
+- **Current gate:** Gate 0 — PASS | Gate 1 — PASS | Gate 2 — PASS | Gate 3 — PASS | Gate 4 — PASS | Gate 5 — BLOCKED para validação da correção 004 (testes automatizados e reprodução real pendentes)
+- **Next recommended action:** Executar os testes direcionados de mídia e, após nova autenticação e sincronização de um curso, validar a reprodução real; então retomar a validação E2E da Fase 6.
 
 ## Product baseline
 
@@ -50,10 +50,14 @@
 
 ## Blockers
 
-- Nenhum. Todas as funcionalidades das Fases 0 a 5 estão implementadas e testadas.
+- A correção 004 compila e remove o HTTP 500 no caminho remoto observado, mas os testes automatizados e a reprodução com Telegram autenticado ainda não foram verificados. A limpeza solicitada exige nova autenticação e sincronização para essa validação.
 
 ## Recent changes
 
+- **Clique do meio na logo (2026-12-02):** a marca do cabeçalho virou um link semântico para `/courses`, mantendo clique normal e habilitando abrir a Home em nova aba com o botão do meio do mouse. Build de produção passou; ver `specs/006-home-logo-middle-click/`.
+- **Teclas de mídia no player (2026-12-02):** as ações Próximo/Voltar do teclado e da Media Session avançam a playlist; Voltar reinicia se passaram mais de 3 segundos e, caso contrário, seleciona a aula anterior. Build de produção do frontend passou; hardware não foi testado. Ver `specs/005-media-keyboard-controls/validation-report.md`.
+- **Correção do stream remoto e limpeza local (2026-12-01):** a consulta de stream agora carrega explicitamente `Course` e `TelegramSource`, evitando acesso lazy fora da sessão JPA. Compilação passou; chamada remota com registro temporário chegou ao tratamento `INTEGRATION_ERROR` quando a TDLib estava sem autenticação, sem repetir HTTP 500. Testes automatizados e reprodução real após login seguem não verificados; ver `specs/004-remote-video-stream/validation-report.md`.
+- **Limpeza de dados solicitada pelo usuário (2026-12-01):** removidos cursos, aulas, progresso, ativos de mídia e sessão Telegram; apagado o cache local de vídeos. Banco da aplicação verificado vazio e `/api/v1/courses` retornou lista vazia. O backend foi reiniciado com os caminhos absolutos da raiz do projeto.
 - Implementado `LessonController` e `LessonService` cobrindo `GET /api/v1/courses/{courseId}/lessons`, `GET /api/v1/lessons/{lessonId}` e `GET /api/v1/courses/{courseId}/continue`.
 - Alinhado `ProgressController` e `ProgressService` com os contratos REST: suporte a `{ positionSeconds, durationSeconds, clientSequence }`, idempotência, descarte de revisões obsoletas, regra dos 90% de conclusão e agregação automática em `CourseProgress`.
 - Desacopladas chamadas TDLib de transações JPA em `CourseService` e `SyncService` conforme Regra 46 da Constituição.
@@ -71,3 +75,13 @@
 - Sem migração de banco. Novos endpoints e DTOs para iniciar, consultar e baixar exportação.
 - `npm run build` e `mvn -q -DskipTests compile` passaram. Testes e validação visual/E2E ainda não foram executados; ver `docs/validation-report-feature-002.md`.
 - Limitações: jobs não sobrevivem ao reinício do backend; ZIP temporário requer espaço em disco livre; no máximo uma exportação executa de cada vez com fila curta.
+
+## Correção do inicializador (2026-11-30)
+
+- `start.ps1` e `start.bat` agora definem os caminhos absolutos da mídia local e da sessão TDLib a partir da raiz do projeto, preservando variáveis já definidas pelo usuário.
+- Motivo: o backend dos inicializadores roda com `backend/` como diretório de trabalho; `./media-storage` resolvia para uma pasta diferente da usada pelo IntelliJ e dos arquivos existentes.
+
+## Recuperação de mídia ausente (2026-11-30)
+
+- Corrigido o stream de aulas marcadas como `READY` quando o arquivo indicado no storage local não existe: o ativo obsoleto é removido, o status volta para `REMOTE` e a requisição tenta recuperar a mídia pela TDLib.
+- `MediaControllerTest` e `MediaServiceTest` passaram: 12 testes, sem falhas. Validação com Telegram real ainda pendente; ver `specs/003-stale-media-recovery/validation-report.md`.
